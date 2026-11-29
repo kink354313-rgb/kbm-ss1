@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123c73">
+<title>KBM SS1</title>
+<style>
+:root{--blue:#123c73;--blue2:#1f5fa8;--pale:#edf4fc;--ink:#172536;--muted:#66768a;--line:#dce5ef;--white:#fff;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:linear-gradient(120deg,var(--blue),var(--blue2));color:white;padding:20px 16px}
+header .wrap,main{max-width:980px;margin:auto}header h1{font-size:23px;margin:0 0 4px}header p{margin:0;opacity:.88;font-size:13px}
+main{padding:16px}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px;box-shadow:0 2px 8px #18395a0a}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:0 0 8px}
+label{display:block;font-weight:600;font-size:13px;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd6e2;border-radius:9px;background:white;font:inherit;color:var(--ink)}
+textarea{min-height:82px;resize:vertical}
+button{border:0;border-radius:9px;padding:11px 14px;background:var(--blue2);color:white;font-weight:650;font:inherit;cursor:pointer}
+button.secondary{background:var(--pale);color:var(--blue)}button.danger{background:#fff0ef;color:var(--red)}
+button:disabled{opacity:.5;cursor:not-allowed}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{padding:13px;border-radius:11px;background:var(--pale)}.stat strong{display:block;font-size:23px;color:var(--blue)}
+.small{font-size:12px;color:var(--muted)}.muted{color:var(--muted)}.hidden{display:none!important}
+.tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 12px}.tabs button{white-space:nowrap}
+.tabs button.active{background:var(--blue);color:white}
+.notice{padding:11px;border-radius:9px;background:#fff8e6;color:#76520b;font-size:13px}
+.success{background:#eaf7ef;color:#17643a}.error{background:#fff0ef;color:var(--red)}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:9px 6px;text-align:left;vertical-align:top}
+.list{display:grid;gap:8px}.item{padding:10px;border:1px solid var(--line);border-radius:9px}
+footer{text-align:center;padding:18px;color:var(--muted);font-size:12px}
+@media(max-width:520px){header{padding:17px 14px}main{padding:12px}.card{padding:13px}.row.stack>*{flex-basis:100%}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>KBM SS1</h1><p>Sistem Kegiatan Belajar Mengajar · Generus SS1</p></div></header>
+<main>
+<section id="loginView" class="card">
+<h2>Masuk ke KBM SS1</h2>
+<p class="small">Gunakan akun yang telah diberikan oleh Admin.</p>
+<label for="email">Email</label><input id="email" type="email" autocomplete="username" placeholder="nama@email.com">
+<label for="password">Kata sandi</label><input id="password" type="password" autocomplete="current-password" placeholder="Kata sandi">
+<div class="row stack" style="margin-top:14px"><button id="loginBtn">Masuk</button></div>
+<div id="loginMsg" class="notice hidden" style="margin-top:12px"></div>
+</section>
+
+<section id="appView" class="hidden">
+<div class="card row stack" style="justify-content:space-between">
+<div><strong id="welcome">Selamat datang</strong><div id="roleLabel" class="small"></div></div>
+<button id="logoutBtn" class="secondary" style="flex:0 0 auto">Keluar</button>
+</div>
+<div id="profileWarning" class="notice hidden"></div>
+<nav class="tabs" id="tabs"></nav>
+<div id="panel"></div>
+</section>
+</main>
+<footer>KBM SS1 · Data tersimpan bersama melalui Firebase saat terhubung internet.</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, collection, addDoc, getDocs, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+ apiKey:"AIzaSyCiw4ega9_tu1ts9yAcS4kVIBfdGG6NoRI",
+ authDomain:"presensi-generus-ss1.firebaseapp.com",
+ projectId:"presensi-generus-ss1",
+ storageBucket:"presensi-generus-ss1.firebasestorage.app",
+ messagingSenderId:"927375414893",
+ appId:"1:927375414893:web:379115b932b0205021164",
+ measurementId:"G-539FDZ7J9D"
+};
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+const classes=[
+ ["paud-sd1","PAUD / SD 1"],["sd2","SD 2"],["sd3","SD 3"],["sd4","SD 4"],["sd5","SD 5"],["sd6","SD 6"],
+ ["praremaja","Praremaja"],["remaja","Remaja"],["pranikah","Pranikah"]
+];
+let currentUser=null, profile=null, activeTab="home";
+const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function msg(id,text,kind="notice"){const e=$(id);e.textContent=text;e.className=kind}
+function className(id){return classes.find(c=>c[0]===id)?.[1]||id||"-"}
+function allowedTabs(){
+ if(profile?.role==="admin")return [["home","Ringkasan"],["students","Data Santri"],["reports","Laporan Bulanan"],["sessions","Presensi"]];
+ if(profile?.role==="ketua_muda_mudi")return [["home","Beranda"],["pranikah","Pranikah"],["muda","Pengajian Muda-mudi"]];
+ return [["home","Beranda"],["attendance","Presensi"],["report","Laporan Bulanan"]];
+}
+function renderTabs(){ $("tabs").innerHTML=allowedTabs().map(([id,label])=>`<button class="${activeTab===id?'active':'secondary'}" data-tab="${id}">${label}</button>`).join("");$("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;renderTabs();renderPanel()})}
+function showApp(){ $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("welcome").textContent=profile?.name||currentUser.email;$("roleLabel").textContent=profile?.role==="admin"?"Admin":profile?.role==="ketua_muda_mudi"?"Ketua Muda-mudi":"Pengajar";renderTabs();renderPanel()}
+function showLogin(){ $("appView").classList.add("hidden");$("loginView").classList.remove("hidden")}
+async function loadProfile(user){const snap=await getDoc(doc(db,"users",user.uid));profile=snap.exists()?snap.data():null;if(!profile){$("profileWarning").textContent="Profil akun belum ditemukan pada koleksi users. Minta Admin memeriksa UID dan peran akun."; $("profileWarning").classList.remove("hidden");}else{$("profileWarning").classList.add("hidden");}showApp()}
+$("loginBtn").onclick=async()=>{try{msg("loginMsg","Sedang masuk…");await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);$("loginMsg").classList.add("hidden")}catch(e){msg("loginMsg","Gagal masuk. Periksa email dan kata sandi, lalu coba lagi.","error")}};
+$("logoutBtn").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,async user=>{currentUser=user;if(user){try{await loadProfile(user)}catch(e){showApp();$("profileWarning").textContent="Profil tidak dapat dibaca. Periksa koneksi dan izin database.";$("profileWarning").classList.remove("hidden")}}else{profile=null;showLogin()}});
+function card(title,body){return `<section class="card"><h2>${title}</h2>${body}</section>`}
+function renderPanel(){
+ const p=$("panel");if(!profile){p.innerHTML=card("Akun belum diatur",'<p class="notice">Akun berhasil masuk, tetapi profil peran belum ditemukan. Admin perlu mengatur profil akun terlebih dahulu.</p>');return}
+ if(activeTab==="home"){
+  const desc=profile.role==="admin"?"Admin memantau kegiatan, presensi, dan laporan pengajar. Admin tidak mengisi presensi harian maupun mengirim laporan kelas.":profile.role==="ketua_muda_mudi"?"Akun ini memiliki dua bagian tugas: Pranikah dan Pengajian Muda-mudi.":"Pengajar mengisi presensi setiap pertemuan yang benar-benar berlangsung dan mengirim laporan bulanan.";
+  p.innerHTML=card("Beranda",`<p>${desc}</p><div class="grid"><div class="stat"><strong>9</strong><span class="small">Kelompok kelas</span></div><div class="stat"><strong>3</strong><span class="small">Kelompok muda-mudi</span></div></div>`)+card("Kelompok KBM",`<div class="list">${classes.map(c=>`<div class="item">${c[1]}</div>`).join("")}</div><p class="small">Pengajian Muda-mudi merupakan kegiatan gabungan Praremaja, Remaja, dan Pranikah, bukan kelas ke-10.</p>`);
+ }else if(activeTab==="attendance"||activeTab==="pranikah"||activeTab==="muda"||activeTab==="sessions"){
+  const isYouth=activeTab==="muda", cls=isYouth?"muda-mudi":activeTab==="pranikah"?"pranikah":profile.classId||"";
+  const label=isYouth?"Pengajian Muda-mudi":className(cls);
+  p.innerHTML=card("Presensi · "+label,`<p class="small">Isi presensi hanya untuk pertemuan yang benar-benar berlangsung. Hari libur atau tidak ada pertemuan tidak dihitung.</p>
+  <label>Tanggal pertemuan</label><input id="attDate" type="date">
+  <label>Catatan pertemuan / materi</label><textarea id="attNote" placeholder="Materi atau catatan kegiatan"></textarea>
+  <div class="notice">Daftar santri dan pilihan status Hadir, Izin, Sakit, Alpa akan diaktifkan setelah struktur data santri KBM SS1 disiapkan.</div>
+  <button disabled style="margin-top:12px">Simpan Presensi</button>`);
+ }else if(activeTab==="report"||activeTab==="reports"){
+  const isAdmin=profile.role==="admin";
+  p.innerHTML=card(isAdmin?"Laporan Bulanan Masuk":"Kirim Laporan Bulanan",isAdmin?`<p>Admin memeriksa laporan yang dikirim oleh masing-masing pengajar.</p><div class="notice">Daftar status laporan akan tampil setelah data KBM SS1 mulai dikirim.</div>`:`<label>Bulan laporan</label><input id="reportMonth" type="month"><label>Hari efektif / target pertemuan</label><input id="effectiveDays" type="number" min="0" placeholder="Contoh: 20"><label>Persentase materi tersampaikan (%)</label><input id="materialPercent" type="number" min="0" max="100"><label>Materi yang diajarkan</label><textarea id="materials"></textarea><label>Hafalan surah / doa / dalil</label><textarea id="memorization"></textarea><label>Perkembangan 29 karakter</label><textarea id="characterProgress" maxlength="1000"></textarea><label>Kendala</label><textarea id="obstacles"></textarea><label>Catatan tambahan</label><textarea id="notes"></textarea><button id="sendReport" style="margin-top:12px">Kirim Laporan</button><div id="reportMsg" class="notice hidden" style="margin-top:10px"></div>`);
+  const send=$("sendReport");if(send)send.onclick=async()=>{try{const month=$("reportMonth").value;if(!month)throw Error("Pilih bulan laporan.");const data={month,classId:profile.classId||"pranikah",teacherUid:currentUser.uid,effectiveDays:Number($("effectiveDays").value||0),materialPercent:Number($("materialPercent").value||0),materials:$("materials").value,memorization:$("memorization").value,characterProgress:$("characterProgress").value,obstacles:$("obstacles").value,notes:$("notes").value,createdAt:serverTimestamp()};await addDoc(collection(db,"kbmss1_monthlyReports"),data);msg("reportMsg","Laporan berhasil dikirim.","success")}catch(e){msg("reportMsg",e.message||"Laporan gagal dikirim. Periksa koneksi dan izin database.","error")}};
+ }else if(activeTab==="students"){
+  p.innerHTML=card("Data Santri",`<p>Admin dapat mengelola santri aktif, memindahkan kelas, mengarsipkan, dan memulihkan data. Riwayat presensi dan laporan lama harus tetap tersimpan.</p><div class="notice">Form pengelolaan santri akan diaktifkan setelah format data dan aturan akses KBM SS1 dikonfirmasi.</div>`);
+ }
+}
+</script>
+</body></html>
